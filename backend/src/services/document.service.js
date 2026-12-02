@@ -1,6 +1,10 @@
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 
+function toPublicMetadata({ storageName, ...document }) {
+  return document;
+}
+
 class DocumentService {
   constructor(repository) {
     this.repository = repository;
@@ -16,11 +20,11 @@ class DocumentService {
       storageName: file.filename,
     };
 
-    return this.repository.save(document);
+    return toPublicMetadata(this.repository.save(document));
   }
 
   listDocuments() {
-    return this.repository.findAll().map(({ storageName, ...document }) => document);
+    return this.repository.findAll().map(toPublicMetadata);
   }
 
   findDownload(id) {
@@ -38,4 +42,4 @@ class DocumentService {
   }
 }
 
-module.exports = { DocumentService };
+module.exports = { DocumentService, toPublicMetadata };
