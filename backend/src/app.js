@@ -8,8 +8,14 @@ const { createDocumentRouter } = require('./routes/documents.routes');
 
 function createApp({
   storageDirectory = process.env.UPLOAD_DIR || path.resolve(__dirname, '../storage'),
-  maxFileSize = Number(process.env.MAX_FILE_SIZE_BYTES) || 10 * 1024 * 1024,
+  maxFileSize = process.env.MAX_FILE_SIZE_BYTES === undefined
+    ? 10 * 1024 * 1024
+    : Number(process.env.MAX_FILE_SIZE_BYTES),
 } = {}) {
+  if (!Number.isSafeInteger(maxFileSize) || maxFileSize <= 0) {
+    throw new RangeError('MAX_FILE_SIZE_BYTES must be a positive safe integer');
+  }
+
   const app = express();
   const resolvedStorageDirectory = path.resolve(storageDirectory);
   const repository = new DocumentRepository(resolvedStorageDirectory);

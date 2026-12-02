@@ -6,8 +6,12 @@ function createDocumentController(service) {
       }
 
       const requestedOwner = req.get('x-user-id')?.trim();
-      const owner = requestedOwner && requestedOwner.length <= 128 ? requestedOwner : 'anonymous';
-      const { storageName, ...document } = service.createDocument(req.file, owner);
+      if (requestedOwner && requestedOwner.length > 128) {
+        return res.status(400).json({ error: 'Owner identifier must be 128 characters or fewer' });
+      }
+
+      const owner = requestedOwner || 'anonymous';
+      const document = service.createDocument(req.file, owner);
       return res.status(201).json(document);
     },
 

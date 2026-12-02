@@ -105,3 +105,23 @@ test('uploads above the configured size limit return 413', async () => {
     });
   }
 });
+
+test('rejects invalid upload limits and oversized owner identifiers', async () => {
+  assert.throws(
+    () => createApp({ storageDirectory, maxFileSize: 0 }),
+    /MAX_FILE_SIZE_BYTES must be a positive safe integer/,
+  );
+
+  const form = new FormData();
+  form.append('file', new Blob(['content']), 'owner.txt');
+  const response = await fetch(`${baseUrl}/upload`, {
+    method: 'POST',
+    headers: { 'x-user-id': 'x'.repeat(129) },
+    body: form,
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), {
+    error: 'Owner identifier must be 128 characters or fewer',
+  });
+});
