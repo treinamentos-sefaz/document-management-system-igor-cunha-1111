@@ -1,27 +1,55 @@
-// Seed do servidor backend do Document Management System.
-//
-// Este arquivo é apenas um ponto de partida mínimo. Ao longo do workshop você
-// vai usar o Agent Mode do GitHub Copilot para construir as camadas:
-//   - routes/       (definição das rotas)
-//   - controllers/  (entrada HTTP e validação)
-//   - services/     (regras de negócio)
-//   - repositories/ (persistência: arquivos locais + metadados em memória)
-//
-// Restrição do projeto: uploads são gravados no filesystem local da aplicação
-// usando multer com diskStorage. Não utilize provedores externos.
-
+const path = require('node:path');
 const express = require('express');
+const multer = require('multer');
+const { DocumentRepository } = require('./repositories/document.repository');
+const { DocumentService } = require('./services/document.service');
+const { createDocumentController } = require('./controllers/document.controller');
+const { createDocumentRouter } = require('./routes/documents.routes');
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+function createApp({
+  storageDirectory = process.env.UPLOAD_DIR || path.resolve(__dirname, '../storage'),
+  maxFileSize = Number(process.env.MAX_FILE_SIZE_BYTES) || 10 * 1024 * 1024,
+} = {}) {
+  const app = express();
+  const resolvedStorageDirectory = path.resolve(storageDirectory);
+  const repository = new DocumentRepository(resolvedStorageDirectory);
+  const service = new DocumentService(repository);
+  const controller = createDocumentController(service);
 
-app.use(express.json());
+  app.use(express.json());
+  app.get('/health', (req, res) => {
+    res.json({ status: 'ok' });
+  });
+  app.use(
+    '/',
+    createDocumentRouter({
+      controller,
+      storageDirectory: resolvedStorageDirectory,
+      maxFileSize,
+    }),
+  );
+  app.use((error, req, res, next) => {
+    if (res.headersSent) {
+      return next(error);
+    }
 
-// Endpoint de verificação de saúde. As demais rotas (/upload, /documents,
-// /documents/:id/download) serão implementadas durante o Passo 2.
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
-});
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'File exceeds the configured upload limit' });
+    }
+
+    if (error instanceof multer.MulterError) {
+      return res.status(400).json({ error: 'Invalid file upload' });
+    }
+
+    console.error('Unhandled request error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return app;
+}
+
+const app = createApp();
+const PORT = Number(process.env.PORT) || 3000;
 
 if (require.main === module) {
   app.listen(PORT, () => {
@@ -30,3 +58,4 @@ if (require.main === module) {
 }
 
 module.exports = app;
+module.exports.createApp = createApp;
